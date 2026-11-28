@@ -357,12 +357,12 @@
     if (!st) return [-60, -60];
     const playing = st.transport && st.transport.playing;
     const m = st.mixer || {};
+    const i = st.meter ? st.meter.inputDb : -100;   // vstup gitary - vždy (aj pri nahrávaní s vypnutým MONITOR)
     if (playing) {
       const l = typeof m.masterLevelL === "number" ? m.masterLevelL : m.masterLevelDb;
       const r = typeof m.masterLevelR === "number" ? m.masterLevelR : m.masterLevelDb;
-      return [l ?? -100, r ?? -100];
+      return [Math.max(l ?? -100, i), Math.max(r ?? -100, i)];
     }
-    const i = st.meter ? st.meter.inputDb : -100;   // v kľude ukazuje vstup gitary
     return [i, i];
   }
 
