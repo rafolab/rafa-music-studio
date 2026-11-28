@@ -861,8 +861,8 @@
       else if (a === "delete") deleteSelected();
       else if (a === "undo") send("undo");
       else if (a === "redo") send("redo");
-      else if (a === "zin") setZoom(zoom * 2, st && st.transport ? livePos() : undefined);
-      else if (a === "zout") setZoom(zoom / 2, st && st.transport ? livePos() : undefined);
+      else if (a === "zin") setZoom(zoom * 2, vStart);    // ľavý okraj ostáva, nahrávky sa roztiahnu doprava
+      else if (a === "zout") setZoom(zoom / 2, vStart);
       else if (a === "zfit") { zoom = 1; vStart = 0; setZoom(1); }
     });
     // Ctrl + koliesko = zoom okolo kurzora, koliesko = posun v case (ked je priblizene)
@@ -926,6 +926,9 @@
       loopR.classList.toggle("off", !lp.on);
       const lx0 = clamp((lp.start - vStart) / vLen(), 0, 1), lx1 = clamp((lp.end - vStart) / vLen(), 0, 1);
       loopR.style.left = px(NAME_W + lx0 * w); loopR.style.width = px(Math.max(2, (lx1 - lx0) * w));
+      { const cutL = lp.start < vStart - 1e-6, cutR = lp.end > vStart + vLen() + 1e-6;   // značky mimo pohľadu skryť
+        loopR.firstElementChild.style.visibility = cutL ? "hidden" : ""; loopR.lastElementChild.style.visibility = cutR ? "hidden" : "";
+        loopR.style.borderLeftColor = cutL ? "transparent" : ""; loopR.style.borderRightColor = cutR ? "transparent" : ""; }
       if (!t.playing) head(t.position || 0);
       // riadky
       const seen = new Set();

@@ -426,7 +426,8 @@ void MainComponent::sendStateToWeb()
 //==============================================================================
 juce::Array<juce::var> MainComponent::getPeaksFor (te::WaveAudioClip& clip)
 {
-    constexpr int numPeaks = 200;
+    // jemnost podla dlzky (~150 bodov za sekundu), aby ZOOM ukazal skutocny detail
+    const int numPeaks = juce::jlimit (200, 6000, (int) (clip.getPosition().getLength().inSeconds() * 150.0));
 
     auto file   = clip.getOriginalFile();
     auto pos    = clip.getPosition();
@@ -467,8 +468,8 @@ juce::Array<juce::var> MainComponent::getPeaksFor (te::WaveAudioClip& clip)
             overallMax = juce::jmax (overallMax, m);
         }
 
-        // normalizujeme len jemne, aby tiche nahravky boli viditelne, ale nie prehnane
-        auto scale = overallMax > 0.0f ? 1.0f / juce::jmax (overallMax, 0.25f) : 1.0f;
+        // vlna na celu vysku stopy - aj pri tichom hrani (len pri uplnom tichu nie)
+        auto scale = overallMax > 0.0f ? 1.0f / juce::jmax (overallMax, 0.003f) : 1.0f;
 
         for (auto v : raw)
             peaks.add (juce::jlimit (0.0, 1.0, (double) (v * scale)));
