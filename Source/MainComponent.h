@@ -46,7 +46,12 @@ public:
             const float p = juce::jmax (std::abs (r.getStart()), std::abs (r.getEnd()));
             if (p > inputPeak.load (std::memory_order_relaxed))
                 inputPeak.store (p, std::memory_order_relaxed);
+
+            if (listenOnsets.load (std::memory_order_relaxed))
+                detectOnsets (in[ch], numSamples);
         }
+
+        sampleCounter += numSamples;
 
         const auto now = juce::Time::getHighResolutionTicks();
 
@@ -72,7 +77,15 @@ public:
         lastTicks = 0;
         expectedMs = d != nullptr && d->getCurrentSampleRate() > 0
                        ? d->getCurrentBufferSizeSamples() * 1000.0 / d->getCurrentSampleRate() : 0.0;
+        sampleRate.store (d != nullptr && d->getCurrentSampleRate() > 0 ? d->getCurrentSampleRate() : 48000.0);
     }
+
+    // --- Tempo z gitary: udery do strun (nabeh hlasitosti) s presnym casom vo vzorkach
+    void startOnsets()  { onsetCount.store (0); listenOnsets.store (true); }
+    void stopOnsets()   { listenOnsets.store (false); }
+    int numOnsets() const { return juce::jmin (onsetCount.load(), maxOnsets); }
+    double onsetSeconds (int i) const { return (double) onsetPos[(size_t) i].load() / juce::jmax (1.0, sampleRate.load()); }
+    static constexpr int maxOnsets = 16;
 
     void audioDeviceStopped() override   { lastTicks = 0; }
 
@@ -82,8 +95,44 @@ public:
     std::atomic<double> worstGapMs { 0.0 };
 
 private:
+    void detectOnsets (const float* x, int n)
+    {
+        const double sr = juce::jmax (8000.0, sampleRate.load (std::memory_order_relaxed));
+        const int sub = 32;
+        const float decay = (float) std::pow (0.5, sub / (0.06 * sr));   // polcas poklesu obalky 60 ms
+        const juce::int64 minGap = (juce::int64) (0.18 * sr);
+
+        for (int i = 0; i < n; i += sub)
+        {
+            float pk = 0.0f;
+            for (int k = i; k < juce::jmin (n, i + sub); ++k)
+                pk = juce::jmax (pk, std::abs (x[k]));
+
+            const juce::int64 pos = sampleCounter + i;
+
+            if (pk > 0.02f && pk > 2.0f * env && pos - lastOnset > minGap)
+            {
+                const int idx = onsetCount.load (std::memory_order_relaxed);
+                if (idx < maxOnsets)
+                {
+                    onsetPos[(size_t) idx].store (pos, std::memory_order_relaxed);
+                    onsetCount.store (idx + 1, std::memory_order_release);
+                }
+                lastOnset = pos;
+            }
+
+            env = juce::jmax (pk, env * decay);
+        }
+    }
+
     juce::int64 lastTicks = 0;
     double expectedMs = 0.0;
+    juce::int64 sampleCounter = 0, lastOnset = -1000000;
+    float env = 0.0f;
+    std::atomic<double> sampleRate { 48000.0 };
+    std::atomic<bool> listenOnsets { false };
+    std::atomic<int> onsetCount { 0 };
+    std::array<std::atomic<juce::int64>, maxOnsets> onsetPos {};
 };
 
 //==============================================================================
@@ -260,6 +309,10 @@ private:
     juce::AudioBuffer<float> bridgeDebugCopy;
     bool smoothLoopEnabled() const;
     void setSmoothLoop (bool);
+    bool guitarTempoEnabled() const;
+    void setGuitarTempo (bool);
+    struct GuitarTap { bool active = false; bool bypassOnce = false; juce::uint32 startMs = 0; int shown = -1; } guitarTap;
+    void checkGuitarTap();
     void installLoopBridge (te::AudioTrack&);
     void armLoopBridge (double loopStart, double loopEnd, juce::int64 knownStartFrame = -1);
     void maintainLoopBridge();

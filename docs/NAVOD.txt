@@ -1,4 +1,4 @@
-RAFA MUSIC STUDIO – verzia 1.1.1 (stabilná)
+RAFA MUSIC STUDIO – verzia 1.2.0 (stabilná)
 =====================================================================
 
 0. ČO POTREBUJEŠ
@@ -26,7 +26,7 @@ Tvoje skladby sú v Dokumenty\RAFA MUSIC STUDIO (Rozpracované a Skladby).
 Aktualizácia programu ich NEMAŽE a staré projekty sa otvoria aj v 1.0.
 
 Kontrola verzie: SETTINGS → Diagnostika. Na začiatku musí byť
-"Verzia aplikacie: 1.1.1".
+"Verzia aplikacie: 1.2.0".
 
 
 2. KRÁTKY NÁVOD
@@ -49,6 +49,13 @@ Nahrávanie slučky (LOOP ako looper):
      Ak hráš dlhšie ako jedno kolo, slučka sa predĺži a ostatné stopy
      sa pod tvojou nahrávkou zopakujú. UNDO to celé vráti späť.
   5) STOP zastaví všetko.
+
+TEMPO Z GITARY (bez metronómu)
+  SETTINGS → „Tempo z gitary (4 údery pred 1. nahrávkou)“ zapni.
+  Pri prvej nahrávke novej skladby stlač REC a udri 4× do strún svojím
+  tempom (najlepšie tlmené struny). Program nastaví tempo podľa teba,
+  odpočíta a nahrá slučku – slučka tak sedí na tvoje prirodzené tempo.
+  REC počas čakania = nahrať hneď s doterajším tempom, STOP = zrušiť.
 
 UNDO / REDO: vráti/obnoví posledný krok (Ctrl+Z / Ctrl+Y).
 Odstránenie stopy: TRACKS → Odstrániť stopu, potvrdíš na displeji.

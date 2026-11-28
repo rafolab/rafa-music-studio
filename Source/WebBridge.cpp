@@ -233,6 +233,7 @@ void MainComponent::handleWebCommand (const juce::var& message)
     else if (command == "resetDropouts")     resetAudioDropouts();
     else if (command == "testLog")           RAFA_T ("JS " + args.getProperty ("text", {}).toString());   // len pri automatickych testoch
     else if (command == "setSmoothLoop")     setSmoothLoop ((bool) args.getProperty ("on", true));
+    else if (command == "setGuitarTempo")    setGuitarTempo ((bool) args.getProperty ("on", false));
     // --- API v2: tempo, metronom, LOOP ---
     else if (command == "setTempo")           setTempoBpm ((double) args.getProperty ("bpm", 120.0));
     else if (command == "setTimeSignature")   setTimeSignature ((int) args.getProperty ("numerator", 4), (int) args.getProperty ("denominator", 4));
@@ -382,6 +383,8 @@ juce::var MainComponent::buildStateObject()
     device->setProperty ("cpuPeak", juce::roundToInt (cpuPeak * 100.0f));
     device->setProperty ("dropouts", dropouts);
     device->setProperty ("smoothLoop", smoothLoopEnabled());
+    device->setProperty ("guitarTempo", guitarTempoEnabled());
+    device->setProperty ("guitarTap", guitarTap.active);
     device->setProperty ("recordOffsetMs", getRecordOffsetMs());
     device->setProperty ("autoCompMs", juce::roundToInt (dm.getRecordAdjustmentMs() * 10.0) / 10.0);
     obj->setProperty ("device", device.release());

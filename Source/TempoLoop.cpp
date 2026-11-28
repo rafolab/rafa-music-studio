@@ -1044,3 +1044,78 @@ void MainComponent::unrollLoop (int passes, const te::EditItemID& skipTrack)
     logEvent ("slucka predlzena na " + juce::String (passes) + " prechody, kopii klipov: " + juce::String ((int) u.extraClips.size()));
     pendingUnroll = std::move (u);
 }
+
+//==============================================================================
+// Tempo z gitary: pred prvou nahravkou skladby hrac udrie 4x do strun svojim tempom,
+// program z toho nastavi tempo a potom normalne odpocita a nahra slucku.
+bool MainComponent::guitarTempoEnabled() const   { return settings->getBoolValue ("guitarTempo", false); }
+
+void MainComponent::setGuitarTempo (bool on)
+{
+    settings->setValue ("guitarTempo", on);
+    settings->saveIfNeeded();
+    setStatus (on ? sk ("Tempo z gitary ZAP: pred prvou nahrávkou udri 4× do strún svojím tempom.")
+                  : sk ("Tempo z gitary VYP: tempo podľa gombíka TEMPO."), RafaColours::accent);
+}
+
+void MainComponent::checkGuitarTap()
+{
+    if (! guitarTap.active || edit == nullptr)
+        return;
+
+    const auto now = juce::Time::getMillisecondCounter();
+    const int n = audioWatch.numOnsets();
+
+    if (n != guitarTap.shown)
+    {
+        guitarTap.shown = n;
+        if (n > 0 && n < 4)
+            setStatus (sk ("Údery: ") + juce::String (n) + " / 4…", RafaColours::record);
+    }
+
+    if (n < 4)
+    {
+        if (now - guitarTap.startMs > 20000)
+        {
+            guitarTap.active = false;
+            audioWatch.stopOnsets();
+            logEvent ("tempo z gitary: neprisli 4 udery (" + juce::String (n) + ")");
+            setStatus (sk ("Nepočul som 4 údery – skontroluj vstup gitary (ručičky VU) a stlač REC znova."), RafaColours::accent);
+            updateTransportButtons();
+        }
+        return;
+    }
+
+    // posledne 4 udery -> 3 intervaly
+    double t[4];
+    for (int i = 0; i < 4; ++i)
+        t[i] = audioWatch.onsetSeconds (n - 4 + i);
+
+    const double d1 = t[1] - t[0], d2 = t[2] - t[1], d3 = t[3] - t[2];
+    const double mn = juce::jmin (d1, d2, d3), mx = juce::jmax (d1, d2, d3);
+    const double beat = (t[3] - t[0]) / 3.0;
+    const double bpm = 60.0 / beat;
+
+    juce::String detail = "intervaly " + juce::String (d1 * 1000.0, 0) + "/" + juce::String (d2 * 1000.0, 0) + "/" + juce::String (d3 * 1000.0, 0) + " ms";
+
+    if (mx > mn * 1.3 || bpm < minTempo || bpm > maxTempo)
+    {
+        // nerovnomerne: zacat odznova (posledny uder sa berie ako prvy)
+        logEvent ("tempo z gitary: nerovnomerne udery, " + detail);
+        audioWatch.startOnsets();
+        guitarTap.shown = -1;
+        guitarTap.startMs = now;
+        setStatus (sk ("Údery boli nerovnomerné – udri znova 4× rovnomerne."), RafaColours::accent);
+        return;
+    }
+
+    guitarTap.active = false;
+    audioWatch.stopOnsets();
+    setTempoBpm (bpm);
+    const double set = edit->tempoSequence.getTempo (0)->getBpm();
+    logEvent ("tempo z gitary: " + juce::String (set, 1) + " BPM, " + detail);
+
+    guitarTap.bypassOnce = true;
+    startRecording();
+    setStatus (sk ("Tempo ") + juce::String (set, 1) + sk (" BPM – odpočítavam, potom hraj."), RafaColours::record);
+}

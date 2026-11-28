@@ -836,6 +836,30 @@ void MainComponent::startRecording()
     if (pendingRecordingCheck && ! transport.isRecording() && ! transport.isRecordingStopping())
         checkFinishedRecording();
 
+    // Tempo z gitary: REC pocas pocuvania uderov = nahrat hned s doterajsim tempom
+    if (guitarTap.active)
+    {
+        guitarTap.active = false;
+        audioWatch.stopOnsets();
+        logEvent ("tempo z gitary: preskocene, nahravam s tempom " + juce::String (edit->tempoSequence.getTempo (0)->getBpm(), 1));
+        guitarTap.bypassOnce = true;
+    }
+
+    // prva nahravka skladby: tempo podla 4 uderov do strun (nastavenie)
+    if (guitarTempoEnabled() && ! guitarTap.bypassOnce && ! transport.isPlaying() && ! fly.active
+         && ! pendingRecordingCheck && ! songHasRecordings())
+    {
+        guitarTap = {};
+        guitarTap.active = true;
+        guitarTap.startMs = juce::Time::getMillisecondCounter();
+        audioWatch.startOnsets();
+        logEvent ("tempo z gitary: cakam na 4 udery");
+        setStatus (sk ("Udri 4× do strún svojím tempom (napr. tlmené struny)… REC = preskočiť, STOP = zrušiť."), RafaColours::record);
+        updateTransportButtons();
+        return;
+    }
+    guitarTap.bypassOnce = false;
+
     // predosla nahravka sa este dopisuje / spracuva - nove REC by prepisalo jej evidenciu (historia, UNDO)
     if (! transport.isRecording() && ! fly.active && (pendingRecordingCheck || transport.isRecordingStopping()))
     {
@@ -968,6 +992,16 @@ void MainComponent::stopTransport()
 {
     if (edit == nullptr)
         return;
+
+    if (guitarTap.active)
+    {
+        guitarTap.active = false;
+        audioWatch.stopOnsets();
+        logEvent ("tempo z gitary: zrusene (STOP)");
+        setStatus (sk ("Zrušené."), RafaColours::accent);
+        updateTransportButtons();
+        return;
+    }
 
     auto& transport = edit->getTransport();
     stopFlyingNow();
@@ -1211,6 +1245,7 @@ void MainComponent::timerCallback()
             inputMeter.setLevelDb (db);
     }
 
+    checkGuitarTap();
     checkLoopRecordingPass();
     checkFlyingLayer();
     maintainLoopBridge();
